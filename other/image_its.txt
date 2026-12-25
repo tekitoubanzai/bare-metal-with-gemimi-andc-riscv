@@ -1,0 +1,53 @@
+/dts-v1/;
+
+/ {
+    description = "Baremetal Boot Image";
+    #address-cells = <1>;
+
+    images {
+        uboot {
+            description = "My Baremetal Application";
+            data = /incbin/("kernel.bin");
+            type = "firmware";
+            arch = "riscv";
+            os = "u-boot"; 
+            compression = "none";
+            load = <0x40200000>;  /* 0x40200000 に直接展開 */
+            entry = <0x40200000>; /* 0x40200000 から実行 */
+        };
+
+        fdt_jh7110-starfive-visionfive2-v1.2a {
+            description = "Custom Device Tree v1.2a";
+            data = /incbin/("my_custom.dtb");
+            type = "flat_dt";
+            arch = "riscv";
+            compression = "none";
+            load = <0x40800000>; /* 🌟 FDTの配置先を綺麗にアライメントされた場所に固定 */
+        };
+
+        fdt_jh7110-starfive-visionfive2-v1.3b {
+            description = "Custom Device Tree v1.3b";
+            data = /incbin/("my_custom.dtb");
+            type = "flat_dt";
+            arch = "riscv";
+            compression = "none";
+            load = <0x40800000>; /* 🌟 同様に固定 */
+        };
+    };
+
+    configurations {
+        default = "config_jh7110-starfive-visionfive2-v1.3b";
+
+        config_jh7110-starfive-visionfive2-v1.2a {
+            description = "jh7110-starfive-visionfive2-v1.2a";
+            firmware = "uboot"; 
+            fdt = "fdt_jh7110-starfive-visionfive2-v1.2a";
+        };
+
+        config_jh7110-starfive-visionfive2-v1.3b {
+            description = "jh7110-starfive-visionfive2-v1.3b";
+            firmware = "uboot"; 
+            fdt = "fdt_jh7110-starfive-visionfive2-v1.3b";
+        };
+    };
+};
