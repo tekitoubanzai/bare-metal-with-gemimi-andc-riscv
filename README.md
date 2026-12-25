@@ -1,6 +1,6 @@
 経緯：晒されるので適当に晒していく
 
-状況：vition fiveのマイコン（risc-v）のベアメタル開発中
+状況：vition fiveのマイコン（risc-v）のベアメタル開発中、ソースはGeminiさん、検証は中年が担当
 
 ・UARTにてある程度は認識、文字入力確認済
 ・使っているもの：gdb,picocom,JTAGデバッガ、マイクロSDなど
