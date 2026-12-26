@@ -1,5 +1,6 @@
 #include "cli.h"
 #include "uart.h"
+#include "mmu.h"
 
 // 行バッファと入力位置インデックス
 static char line_buf[CLI_MAX_LINE];
@@ -42,6 +43,37 @@ static void execute_command(const char *cmd) {
             __asm__ volatile("wfi");
         }
     }
+
+    // 💡 【追加】仮想メモリ（MPRV）動作確認テストコマンド
+    else if (safe_strcmp(cmd, "mtest", 5) == 0 && (cmd[5] == '\0' || cmd[5] == ' ')) {
+        uintptr_t test_va = mmu_get_mtest_va();
+        uint64_t test_val = 0xABCDEF1234567890UL;
+
+        if (test_va == 0) {
+            uart_puts("🚨 FAIL: mtest VA is not mapped.\n");
+        } else {
+            uart_puts("🧪 Testing Sv39 Virtual Memory via MPRV at ");
+            uart_put_hex(test_va);
+            uart_puts("...\n");
+
+            mmu_write64_via_mprv(test_va, test_val);
+            uart_puts("  -> Wrote via Sv39 MMU: ");
+            uart_put_hex(test_val);
+            uart_puts("\n");
+
+            uint64_t read_back = mmu_read64_via_mprv(test_va);
+            uart_puts("  -> Read back via Sv39 MMU: ");
+            uart_put_hex(read_back);
+            uart_puts("\n");
+
+            if (read_back == test_val) {
+                uart_puts("✅ SUCCESS: Sv39 Virtual Memory Access Verified!\n");
+            } else {
+                uart_puts("🚨 FAIL: Mismatch in Virtual Memory Access!\n");
+            }
+        }
+    }
+
     // 6. 不明なコマンド
     else {
         uart_puts("🚨 Unknown Command: ");

@@ -181,36 +181,35 @@ void main(unsigned long hartid, unsigned long dtb_ptr) {
 
     for (volatile int i = 0; i < 20000000; i++) { __asm__ volatile("nop"); }
 
-        uart_puts("\n\n--- Bare-Metal Boot (Single-Core PMP Test Mode) ---\n");
+    uart_puts("\n\n--- Bare-Metal Boot (Single-Core PMP Test Mode) ---\n");
         
-        // 1. アロケーターの初期化と通常のテスト
-        unsigned long mem_pool_base = 0x40400000UL;
-        unsigned long mem_pool_size = MEMORY_MAX_PAGES * PAGE_SIZE;
-        mm_init(mem_pool_base, mem_pool_size);
-
-        void *page1 = alloc_page();
-        if (page1) {
-            *(volatile unsigned long *)page1 = 0xDEADBEEFCAFEBABEUL;
-            free_page(page1);
-        }
-
-        uart_puts("Hart 1: Basic Allocator Test Passed.\n");
-
-    // 仮想メモリの呼び出し
+    // 1. アロケーターの初期化と通常のテスト
+    unsigned long mem_pool_base = 0x40400000UL;
+    unsigned long mem_pool_size = MEMORY_MAX_PAGES * PAGE_SIZE;
     mm_init(mem_pool_base, mem_pool_size);
 
-    // 🧠 仮想メモリの初期化と有効化
+    void *page1 = alloc_page();
+    
+    if (page1) {
+        *(volatile unsigned long *)page1 = 0xDEADBEEFCAFEBABEUL;
+        free_page(page1);
+    }
+
+    // アロケータ初期化後・PMPロック前にページテーブルを構築して有効化
     mmu_init();
+    
+    uart_puts("Hart 1: Basic Allocator Test Passed.\n");
 
 
     // 2. ─── 🛡️ ここでPMPのハードウェア盾を発動！ ───
     finalize_pmp_protection();
-
     // 💡 ロックを抜けた直後、安全なシリアル入力待ちループへ移行
-    uart_puts("\n🛡️ Vault Locked. Entering Secure Shell Loop...\n");
-    
-    
-    uart_puts("\n🛡️ Secure Shell Ready. Type something:\n> ");
+    uart_puts("\n🛡️ Vault Locked.\n");
+
+    // 6. CLI の起動
+    cli_init();
+
+    // uart_puts("\n🛡️ Secure Shell Ready. Type something:\n> ");
 
     while (1) {
 
@@ -220,27 +219,6 @@ void main(unsigned long hartid, unsigned long dtb_ptr) {
         // CLIプロセッサへ投入
         cli_process_char(c);
 
-        // // 文字が入力されていない（0が返ってきた）場合はループを回して待つ
-        // if (c == 0) {
-        //     __asm__ volatile("nop");
-        //     continue;
-        // }
-
-        // // 2. エンターキー（uart_getc_safe内で '\n' に統一済み）が押された場合
-        // if (c == '\n') {
-        //     uart_putc('\r');
-        //     uart_putc('\n');
-        //     uart_putc('>'); // プロンプト表示
-        //     uart_putc(' ');
-        // } 
-        // // 3. バックスペース処理
-        // else if (c == '\b') {
-        //     uart_puts("\b \b"); // 画面上の文字を消去
-        // }
-        // // 4. 通常の文字入力：そのまま画面へオウム返し（エコーバック）
-        // else {
-        //     uart_putc(c); // 💡 ここは getc ではなく putc！
-        // }
         __asm__ volatile("nop");
     }
 

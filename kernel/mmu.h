@@ -39,4 +39,10 @@ void mmu_init(void);
  */
 void mmu_map_page(uint64_t *root_pgtbl, uint64_t va, uint64_t pa, uint64_t flags);
 
+uint64_t mmu_read64_via_mprv(uintptr_t virt_addr);
+void mmu_write64_via_mprv(uintptr_t virt_addr, uint64_t data);
+
+
+uintptr_t mmu_get_mtest_va(void) ;
+
 #endif /* MMU_H */
