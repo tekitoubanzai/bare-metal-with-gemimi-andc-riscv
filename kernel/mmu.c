@@ -91,3 +91,58 @@ void mmu_init(void) {
 
     uart_puts("🛡️ MMU: Sv39 Virtual Memory Enabled Successfully!\n");
 }
+
+/* mmu.c の末尾に追加 */
+
+/**
+ * @brief MPRVを有効化し、データ読み込みだけをSモード（Sv39仮想メモリ）として実行する
+ */
+uint64_t mmu_read64_via_mprv(uintptr_t virt_addr) {
+    uint64_t result;
+    uint64_t mstatus_val;
+
+    // 1. 現在の mstatus を読み出し
+    __asm__ volatile("csrr %0, mstatus" : "=r"(mstatus_val));
+
+    // 2. MPP を Sモード (01) にし、MPRV (Bit 17) を 1 にセット
+    uint64_t test_mstatus = mstatus_val;
+    test_mstatus &= ~(3UL << 11); // MPP クリア
+    test_mstatus |=  (1UL << 11); // MPP = S-mode
+    test_mstatus |=  (1UL << 17); // MPRV = 1
+
+    // 3. MPRV を有効化してロード（この ld 命令だけが Sv39 を通過）
+    __asm__ volatile(
+        "csrw mstatus, %1\n\t"
+        "ld %0, 0(%2)\n\t"
+        "csrw mstatus, %3\n\t"
+        : "=r"(result)
+        : "r"(test_mstatus), "r"(virt_addr), "r"(mstatus_val)
+        : "memory"
+    );
+
+    return result;
+}
+
+/**
+ * @brief MPRVを有効化し、データ書き込みだけをSモード（Sv39仮想メモリ）として実行する
+ */
+void mmu_write64_via_mprv(uintptr_t virt_addr, uint64_t data) {
+    uint64_t mstatus_val;
+
+    __asm__ volatile("csrr %0, mstatus" : "=r"(mstatus_val));
+
+    uint64_t test_mstatus = mstatus_val;
+    test_mstatus &= ~(3UL << 11);
+    test_mstatus |=  (1UL << 11);
+    test_mstatus |=  (1UL << 17);
+
+    // MPRV を有効化してストア（この sd 命令だけが Sv39 を通過）
+    __asm__ volatile(
+        "csrw mstatus, %0\n\t"
+        "sd %1, 0(%2)\n\t"
+        "csrw mstatus, %3\n\t"
+        :
+        : "r"(test_mstatus), "r"(data), "r"(virt_addr), "r"(mstatus_val)
+        : "memory"
+    );
+}

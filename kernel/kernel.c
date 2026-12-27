@@ -181,36 +181,32 @@ void main(unsigned long hartid, unsigned long dtb_ptr) {
 
     for (volatile int i = 0; i < 20000000; i++) { __asm__ volatile("nop"); }
 
-        uart_puts("\n\n--- Bare-Metal Boot (Single-Core PMP Test Mode) ---\n");
+    uart_puts("\n\n--- Bare-Metal Boot (Single-Core PMP Test Mode) ---\n");
         
-        // 1. アロケーターの初期化と通常のテスト
-        unsigned long mem_pool_base = 0x40400000UL;
-        unsigned long mem_pool_size = MEMORY_MAX_PAGES * PAGE_SIZE;
-        mm_init(mem_pool_base, mem_pool_size);
-
-        void *page1 = alloc_page();
-        if (page1) {
-            *(volatile unsigned long *)page1 = 0xDEADBEEFCAFEBABEUL;
-            free_page(page1);
-        }
-
-        uart_puts("Hart 1: Basic Allocator Test Passed.\n");
-
-    // 仮想メモリの呼び出し
+    // 1. アロケーターの初期化と通常のテスト
+    unsigned long mem_pool_base = 0x40400000UL;
+    unsigned long mem_pool_size = MEMORY_MAX_PAGES * PAGE_SIZE;
     mm_init(mem_pool_base, mem_pool_size);
 
-    // 🧠 仮想メモリの初期化と有効化
-    mmu_init();
+    void *page1 = alloc_page();
+    
+    if (page1) {
+        *(volatile unsigned long *)page1 = 0xDEADBEEFCAFEBABEUL;
+        free_page(page1);
+    }
+
+    uart_puts("Hart 1: Basic Allocator Test Passed.\n");
 
 
     // 2. ─── 🛡️ ここでPMPのハードウェア盾を発動！ ───
     finalize_pmp_protection();
-
     // 💡 ロックを抜けた直後、安全なシリアル入力待ちループへ移行
-    uart_puts("\n🛡️ Vault Locked. Entering Secure Shell Loop...\n");
-    
-    
-    uart_puts("\n🛡️ Secure Shell Ready. Type something:\n> ");
+    uart_puts("\n🛡️ Vault Locked.\n");
+
+    // 6. CLI の起動
+    cli_init();
+
+    // uart_puts("\n🛡️ Secure Shell Ready. Type something:\n> ");
 
     while (1) {
 

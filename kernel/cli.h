@@ -17,4 +17,6 @@ void cli_init(void);
  */
 void cli_process_char(char c);
 
+
+
 #endif /* CLI_H */
