@@ -7,7 +7,7 @@ This repository contains modified U-Boot (including SPL) source code for the **S
 
 All original copyright notices and SPDX license identifiers in the source files have been preserved. See the `Licenses/` directory for full license terms.
 
-
+※構築にあたってどこから持ってきたのかをど忘れしており（HDD潰してしまって追えなくなり）、問題ありましたらご指摘ください。
 
 状況：star fiveのマイコン（risc-v・jh7110）のベアメタル開発中、ソースはGeminiさん、検証は中年が担当
 
