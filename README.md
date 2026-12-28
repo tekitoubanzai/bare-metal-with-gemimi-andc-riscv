@@ -1,4 +1,13 @@
-経緯：晒されるので適当に晒していく
+## License & Upstream Reference
+
+This repository contains modified U-Boot (including SPL) source code for the **StarFive JH7110** SoC, licensed under the **GNU General Public License v2.0 or later (GPL-2.0+)**.
+
+* **Upstream Project:** [Das U-Boot](https://denx.de)
+* **Vendor Fork (JH7110):** [StarFive Tech U-Boot](https://github.com)
+
+All original copyright notices and SPDX license identifiers in the source files have been preserved. See the `Licenses/` directory for full license terms.
+
+※構築にあたってどこから持ってきたのかをど忘れしており（HDD潰してしまって追えなくなり）、問題ありましたらご指摘ください。
 
 状況：star fiveのマイコン（risc-v・jh7110）のベアメタル開発中、ソースはGeminiさん、検証は中年が担当
 
