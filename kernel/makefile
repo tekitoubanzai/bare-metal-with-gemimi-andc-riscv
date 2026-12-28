@@ -11,7 +11,7 @@ CFLAGS_BASE = $(ENDIAN_FLAGS) -g -nostdlib -static -march=rv64gc_zifencei_zihint
               -mcmodel=medany -fno-stack-protector -fno-builtin
 
 # 🧱 【修正】今回のシンプル構成に必要な最小限のオブジェクトファイルのみに厳選
-OBJS = start.o kernel.o common.o hardware_control.o uart.o cli.o mmu.o
+OBJS = start.o kernel.o common.o hardware_control.o uart.o cli.o 
 
 .PHONY: all qemu real fit_image clean
 

@@ -2,7 +2,6 @@
 #include "hardware_map.h"
 #include "uart.h"
 #include "cli.h"
-#include "mmu.h"
 
 // ----------------------------------------------------
 // ⚙️ アロケーター用の定数定義
@@ -30,27 +29,68 @@ void init_allocator(void) {
 // ----------------------------------------------------
 // 🛡️ セキュアアロケーターの実装
 // ----------------------------------------------------
+// void mm_init(unsigned long base, unsigned long size) {
+//     kernel_allocator.lock.lock = 0;
+//     kernel_allocator.base_addr = base;
+//     kernel_allocator.mem_size = size;
+    
+//     unsigned long pages = size / PAGE_SIZE;
+//     if (pages > MEMORY_MAX_PAGES) {
+//         pages = MEMORY_MAX_PAGES;
+//     }
+//     kernel_allocator.total_pages = pages;
+
+//     // 🔑 不正命令例外を避けるため、確定でアクセスできる情報から合言葉を生成
+//     // 起動時のベースアドレス、サイズ、および固定のマジック値を混ぜ合わせます
+//     correct_signature = base ^ size ^ 0x5A5A5A5A12345678UL;
+//     kernel_allocator.magic_signature = correct_signature; // 台帳に焼き付ける
+
+//     for (int i = 0; i < BITMAP_SIZE; i++) {
+//         kernel_allocator.bitmap[i] = 0;
+//     }
+    
+//     uart_puts("🔒 MM: Page Allocator Initialized with Dynamic Signature.\n");
+// }
+
 void mm_init(unsigned long base, unsigned long size) {
     kernel_allocator.lock.lock = 0;
     kernel_allocator.base_addr = base;
-    kernel_allocator.mem_size = size;
-    
+
     unsigned long pages = size / PAGE_SIZE;
     if (pages > MEMORY_MAX_PAGES) {
         pages = MEMORY_MAX_PAGES;
     }
     kernel_allocator.total_pages = pages;
+    kernel_allocator.mem_size = pages * PAGE_SIZE;
 
-    // 🔑 不正命令例外を避けるため、確定でアクセスできる情報から合言葉を生成
-    // 起動時のベースアドレス、サイズ、および固定のマジック値を混ぜ合わせます
-    correct_signature = base ^ size ^ 0x5A5A5A5A12345678UL;
-    kernel_allocator.magic_signature = correct_signature; // 台帳に焼き付ける
+    // 1. プール実領域を 8 バイト単位でゼロクリア（前段・前回ブートの残存抹消）
+    unsigned long zero_bytes = kernel_allocator.mem_size;
+    volatile uint64_t *dst64 = (volatile uint64_t *)base;
+    unsigned long words = zero_bytes / sizeof(uint64_t);
+    for (unsigned long i = 0; i < words; i++) {
+        dst64[i] = 0ULL;
+    }
 
+    // 端数が出た場合（通常は PAGE_SIZE=4096 なので 0）の保険
+    volatile uint8_t *dst8 = (volatile uint8_t *)(base + words * sizeof(uint64_t));
+    for (unsigned long i = words * sizeof(uint64_t); i < zero_bytes; i++) {
+        dst8[i - words * sizeof(uint64_t)] = 0;
+    }
+
+    // 2. ビットマップも先にゼロ化
     for (int i = 0; i < BITMAP_SIZE; i++) {
         kernel_allocator.bitmap[i] = 0;
     }
-    
-    uart_puts("🔒 MM: Page Allocator Initialized with Dynamic Signature.\n");
+
+    // 3. プールゼロ化・台帳更新の可視性を確定
+    __asm__ volatile("fence rw, rw" ::: "memory");
+
+    // 4. 秘密シグネチャは全領域ゼロ化・フェンス後に焼き付ける
+    correct_signature = base ^ kernel_allocator.mem_size ^ 0x5A5A5A5A12345678UL;
+    kernel_allocator.magic_signature = correct_signature;
+    __asm__ volatile("fence rw, rw" ::: "memory");
+
+    uart_puts("🔒 MM: Page Allocator Initialized & Pool Zeroed.\n");
 }
 
 void *alloc_page(void) {
@@ -195,6 +235,9 @@ void main(unsigned long hartid, unsigned long dtb_ptr) {
         free_page(page1);
     }
 
+    // アロケータ初期化後・PMPロック前にページテーブルを構築して有効化
+    // mmu_init();
+    
     uart_puts("Hart 1: Basic Allocator Test Passed.\n");
 
 
@@ -206,8 +249,6 @@ void main(unsigned long hartid, unsigned long dtb_ptr) {
     // 6. CLI の起動
     cli_init();
 
-    // uart_puts("\n🛡️ Secure Shell Ready. Type something:\n> ");
-
     while (1) {
 
         // 1. ノンブロッキングで1文字安全に取得する
@@ -216,27 +257,6 @@ void main(unsigned long hartid, unsigned long dtb_ptr) {
         // CLIプロセッサへ投入
         cli_process_char(c);
 
-        // // 文字が入力されていない（0が返ってきた）場合はループを回して待つ
-        // if (c == 0) {
-        //     __asm__ volatile("nop");
-        //     continue;
-        // }
-
-        // // 2. エンターキー（uart_getc_safe内で '\n' に統一済み）が押された場合
-        // if (c == '\n') {
-        //     uart_putc('\r');
-        //     uart_putc('\n');
-        //     uart_putc('>'); // プロンプト表示
-        //     uart_putc(' ');
-        // } 
-        // // 3. バックスペース処理
-        // else if (c == '\b') {
-        //     uart_puts("\b \b"); // 画面上の文字を消去
-        // }
-        // // 4. 通常の文字入力：そのまま画面へオウム返し（エコーバック）
-        // else {
-        //     uart_putc(c); // 💡 ここは getc ではなく putc！
-        // }
         __asm__ volatile("nop");
     }
 

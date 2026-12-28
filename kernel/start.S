@@ -35,6 +35,27 @@ bss_loop:
     j bss_loop
 
 bss_done:
+    # 5b. Hart 1 専用スタック領域（.stack_space）をゼロクリア
+
+clear_stack:
+    la t0, _stack_area_start
+    la t1, _stack_area_end
+
+stack_loop:
+    bgeu t0, t1, stack_done
+    sd zero, 0(t0)
+    addi t0, t0, 8
+    j stack_loop
+
+stack_done:
+    # 6. Hart 1 専用のスタックポインタを設定
+    la sp, core1_stack_top
+
+    # 7. 引数として hartid(1) と dtb_ptr をレジスタにセットして main へジャンプ
+    csrr a0, mhartid
+    # a1 には前段から引き継いだ dtb_ptr が入っているためそのまま保持
+    tail main
+
     # 6. 引数として hartid(1) と dtb_ptr をレジスタにセットして main へジャンプ
     csrr a0, mhartid
     # a1 には前段から引き継いだ dtb_ptr が入っているためそのまま保持
